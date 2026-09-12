@@ -1,115 +1,118 @@
 # iSolveAI
 
-![iSolveAI](https://img.shields.io/badge/iSolveAI-IT%20Support%20Assistant-blue)
+> An AI-assisted Chrome extension for turning technical error messages into clear explanations and practical troubleshooting steps.
 
-iSolveAI is a Chrome Extension that helps IT technicians quickly troubleshoot error messages and system issues. Powered by **Google Gemini API** or a backend AI fallback, it provides clear explanations and step-by-step troubleshooting instructions instantly.
+## Overview
 
----
+iSolveAI is a Chrome extension built to help IT support technicians troubleshoot unfamiliar errors faster. A user can enter or select an error message, send it for AI analysis, and receive a concise explanation together with step-by-step troubleshooting guidance.
 
-## 🚀 Features
+The project combines a browser extension UI with a Node.js backend and an AI provider, while keeping API credentials out of the extension code.
 
-- Analyze error messages from Windows, macOS, Linux, and web apps.
-- Provides simple explanations and expert troubleshooting steps.
-- Copy analysis results to clipboard.
-- Clean, modern popup UI with close button and scrollable result card.
-- Works with Chrome built-in AI (if available) or a backend API.
-- Context menu support for right-click analysis.
-- Press Enter to analyze, Shift+Enter adds newline.
+## Features
 
----
+- Analyze errors from Windows, macOS, Linux, and web applications
+- Generate plain-language explanations and troubleshooting steps
+- Analyze selected text through the browser context menu
+- Keyboard-first workflow: Enter to analyze, Shift+Enter for a new line
+- Copy generated analysis to the clipboard
+- Scrollable result card for longer responses
+- Support for a backend AI fallback
+- Clean, lightweight Chrome extension popup
 
-## 💡 Inspiration
+## How It Works
 
-As a second-year Software Engineering student and IT Support Technician, I wanted a tool that could quickly summarize complex error messages without searching multiple forums, logs, or documentation. iSolveAI saves time and reduces frustration when diagnosing technical issues.
-
----
-
-## 📦 Project Structure
-
-iSolveAI/
-├── backend/ # Node.js server using Gemini/OpenAI API
-├── popup.html # Extension popup
-├── popup.js # Extension frontend logic
-├── popup.css # Extension styling
-├── manifest.json # Chrome extension manifest
-├── .env # API keys (not committed)
-└── README.md # Project documentation
-
-yaml
-Copy code
-
----
-
-## ⚙️ Installation & Setup
-
-### Frontend (Chrome Extension)
-1. Clone the repository:
-```bash
-git clone https://github.com/yourusername/iSolveAI.git
-Open Chrome and go to chrome://extensions/.
-
-Enable Developer mode.
-
-Click Load unpacked and select the iSolveAI folder.
-
-Backend (Node.js)
-Navigate to the backend folder:
-
-bash
-Copy code
-cd iSolveAI/backend
-Install dependencies:
-
-bash
-Copy code
-npm install
-Create a .env file:
-
-ini
-Copy code
-OPENAI_API_KEY=your_api_key_here
-Start the backend server:
-
-bash
-Copy code
-node index.js
-Ensure the URL in popup.js matches your backend (http://localhost:3000/analyze).
+```text
+Error message / selected text
+            │
+            ▼
+     Chrome Extension
+            │
+            ▼
+       AI analysis
+      ┌─────┴─────┐
+      ▼           ▼
+ Built-in AI   Node.js backend
+                  │
+                  ▼
+             AI provider
+            │
+            ▼
+ Explanation + troubleshooting steps
 ```
-## 🛠 How It Works
-User types or selects an error message.
 
-Clicks Analyze (or presses Enter).
+## Tech Stack
 
-The extension sends the error to Gemini API (or backend fallback).
+| Layer | Technologies |
+|---|---|
+| Extension | Chrome Extension APIs, HTML, CSS, JavaScript |
+| Backend | Node.js |
+| AI | Google Gemini / OpenAI-compatible backend integration |
+| Configuration | Environment variables |
 
-AI returns a clear explanation + step-by-step troubleshooting.
+## Project Structure
 
-Result is displayed in a styled card in the popup.
+```text
+iSolveAI/
+├── backend/          # Node.js AI backend
+├── popup.html        # Extension popup
+├── popup.js          # Extension logic
+├── popup.css         # Popup styling
+├── manifest.json     # Chrome extension manifest
+└── README.md
+```
 
-## 🎨 UI Features
-Modern popup with header and close button.
+## Getting Started
 
-Result card with scrollable, readable output.
+### 1. Clone the repository
 
-Copy to clipboard button.
+```bash
+git clone https://github.com/Luke-Manyamazi/iSolveAI.git
+cd iSolveAI
+```
 
-Enter key triggers analysis (Shift+Enter for new line).
+### 2. Load the extension
 
-## ⚡ Future Improvements
-Dark mode toggle.
+1. Open Chrome and visit `chrome://extensions/`.
+2. Enable **Developer mode**.
+3. Select **Load unpacked**.
+4. Choose the repository directory.
 
-Categorize errors by system type (Windows, Linux, Web).
+### 3. Configure the backend
 
-Rate limiting / caching repeated analyses.
+```bash
+cd backend
+npm install
+```
 
-Deploy backend to a free cloud service (Vercel, Render, Railway).
+Create a local `.env` file containing the AI provider credentials expected by the backend. **Never commit API keys or other secrets to Git.**
 
-Add more AI models for advanced troubleshooting.
+Start the backend using the repository's Node.js entry point, then ensure the extension is configured to call the correct local API endpoint.
 
-## 📜 License
-This project is open source under the MIT License.
+## Engineering Highlights
 
-## 👨‍💻 Author
+- Designed around a real IT-support workflow rather than a generic AI chatbot
+- Browser context-menu integration for faster troubleshooting
+- Separation between extension UI and server-side AI credentials
+- Fallback architecture for different AI execution environments
+- Practical focus on reducing time spent searching documentation and forums
+
+## Roadmap
+
+- Dark mode
+- Error categorization by operating system and application type
+- Caching and rate limiting for repeated analyses
+- Additional AI model providers
+- Hosted backend deployment
+- Improved diagnostics and troubleshooting history
+
+## Security Note
+
+API keys and secrets should only exist in local environment variables or the hosting provider's secret store. Do not place provider credentials in `popup.js`, `manifest.json`, committed `.env` files, or documentation.
+
+## License
+
+MIT License.
+
+## Author
+
 Luke Manyamazi
-IT Support Technician | Software Engineering Student
-GitHub | Portfolio
