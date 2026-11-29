@@ -3,14 +3,28 @@
   "name": "iSolveAI",
   "version": "1.0",
   "description": "Analyze error messages instantly using AI.",
-  "permissions": ["contextMenus", "scripting", "activeTab"],
+  "permissions": [
+    "contextMenus",
+    "scripting",
+    "activeTab",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://2v26rfw8ph.execute-api.eu-north-1.amazonaws.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "config.js",
+        "content.js"
+      ]
     }
   ],
   "action": {
