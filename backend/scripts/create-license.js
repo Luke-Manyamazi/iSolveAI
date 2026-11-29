@@ -1,12 +1,10 @@
 // Usage: node scripts/create-license.js "customer@example.com" [days]
 // Prints a new license key ONCE. Email it to the customer after they pay.
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { LicenseStore, generateLicenseKey } from "../licenses.js";
+import { dataFile } from "../paths.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const file =
-  process.env.LICENSES_FILE || path.join(__dirname, "..", "data", "licenses.json");
+// Same location the server uses (DATA_DIR, Railway volume, or backend/data)
+const file = dataFile("licenses.json", process.env.LICENSES_FILE);
 
 const note = process.argv[2] || "";
 const days = Number(process.argv[3]) || 0;

@@ -6,8 +6,8 @@ import path from "node:path";
  * no email and no phone number (those go straight to the payment provider).
  * Only an unguessable order id, provider, amount and status are kept.
  *
- * Local JSON file like the cache and license store; on AWS Lambda use
- * DynamoDB instead.
+ * Local JSON file like the cache and license store; on serverless hosts use
+ * a database instead.
  */
 export class OrderStore {
   constructor({ file, ttlMs = 7 * 24 * 60 * 60 * 1000 } = {}) {
@@ -55,15 +55,20 @@ export class OrderStore {
     if (!this.file || this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
-      try {
-        fs.mkdirSync(path.dirname(this.file), { recursive: true });
-        const tmp = `${this.file}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.map)));
-        fs.renameSync(tmp, this.file);
-      } catch (err) {
-        console.error("Order save failed:", err.message);
-      }
+      this.saveNow();
     }, 500);
     this.saveTimer.unref?.();
+  }
+
+  saveNow() {
+    if (!this.file) return;
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.map)));
+      fs.renameSync(tmp, this.file);
+    } catch (err) {
+      console.error("Order save failed:", err.message);
+    }
   }
 }

@@ -4,11 +4,11 @@ Both are optional and independent. The extension only shows the options you conf
 
 ## 0. Common setup
 
-1. Host the backend on a public **https** address and set `PUBLIC_BASE_URL` to it (no trailing slash). Paynow and PayFast call this address back.
+1. Deploy the backend by following [DEPLOY_RAILWAY.md](DEPLOY_RAILWAY.md). On Railway the server picks up its public https address and its volume automatically; elsewhere set `PUBLIC_BASE_URL` yourself. Paynow and PayFast call this address back.
 2. Set `LICENSE_SECRET` to a long random value (`openssl rand -hex 32`). Keep it safe. Don't change it once you've sold licenses.
-3. Make sure these paths all reach the server: `/analyze`, `/license`, `/plans`, `/checkout`, `/order/*`, `/pay/*`, `/webhooks/*`. If you're on AWS API Gateway, the easiest option is a catch-all proxy route (`/{proxy+}`).
-4. The extension talks to the same host as `ISOLVEAI_API_URL` in `iSolveAI/config.js`. If you change the host, update `config.js` and the `host_permissions` in `manifest.json`.
-5. Licenses, orders and the cache are saved to local files in `backend/data/`. That works on a normal server or VPS. On AWS Lambda those files won't persist, so use a server, or move them to DynamoDB first.
+3. All of these paths must reach the server: `/analyze`, `/license`, `/plans`, `/checkout`, `/order/*`, `/pay/*`, `/webhooks/*`. A normal server such as Railway serves them all without extra setup.
+4. Point the extension at the server with `node scripts/set-api-url.mjs https://YOUR-DOMAIN`.
+5. Licenses, orders and the cache are saved to files in the data folder (a Railway volume, or `backend/data/` when running locally). They need a host with a disk that persists. Serverless platforms such as AWS Lambda are not suitable without moving them to a database.
 
 ## 1. Paynow (EcoCash / OneMoney, Zimbabwe)
 

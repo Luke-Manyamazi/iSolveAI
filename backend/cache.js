@@ -5,9 +5,9 @@ import path from "node:path";
  * Small persistent cache of error -> explanation. Stores only a hash of the
  * redacted error plus the explanation, never the user's original text.
  *
- * NOTE: this writes to a local JSON file. That works on a normal server or VPS.
- * On AWS Lambda the filesystem is temporary, so swap this class for DynamoDB
- * (same get/set interface) if you deploy there.
+ * NOTE: this writes to a local JSON file. That works on a normal server with
+ * a persistent disk (e.g. a Railway volume). On serverless hosts the filesystem
+ * is temporary, so swap this class for a database (same get/set interface).
  */
 export class ExplanationCache {
   constructor({ file, maxEntries = 5000 } = {}) {

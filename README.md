@@ -101,7 +101,6 @@ Start the backend using the repository's Node.js entry point, then ensure the ex
 - Dark mode
 - Error categorization by operating system and application type
 - Additional AI model providers
-- Hosted backend deployment
 - Improved diagnostics and troubleshooting history
 
 ## How the backend keeps costs low
@@ -123,7 +122,7 @@ When a free user reaches their daily limit, the extension opens an **Upgrade** p
 
 Each purchase is a one-off payment for `LICENSE_DAYS` days (default 30), with no auto-renewal. The server confirms every payment with the provider before issuing a key. Paynow is checked directly via its poll URL, and PayFast notifications are checked for signature, amount and PayFast's own "validate" call. Keys are derived from the order with an HMAC secret, and only a hash is stored. Orders hold no email or phone number.
 
-Setup steps for each provider are in [docs/PAYMENTS_SETUP.md](docs/PAYMENTS_SETUP.md). Copy `backend/.env.example` to `backend/.env` to configure.
+Setup steps for each provider are in [docs/PAYMENTS_SETUP.md](docs/PAYMENTS_SETUP.md). To host the backend, follow [docs/DEPLOY_RAILWAY.md](docs/DEPLOY_RAILWAY.md); for local use copy `backend/.env.example` to `backend/.env`.
 
 ### Issuing a key by hand
 
@@ -155,10 +154,9 @@ Run the tests with `cd backend && npm test`.
 | `PAYFAST_MERCHANT_ID` / `PAYFAST_MERCHANT_KEY` / `PAYFAST_PASSPHRASE` | unset | From your PayFast account |
 | `PAYFAST_AMOUNT` | unset | Price in ZAR |
 | `PAYFAST_SANDBOX` | false | `true` to use PayFast's sandbox while testing |
-| `ORDERS_FILE` | `backend/data/orders.json` | Where purchase records are saved |
-| `LICENSES_FILE` | `backend/data/licenses.json` | Where hashed license keys are stored |
+| `DATA_DIR` | Railway volume, else `backend/data` | Folder for licenses, orders and the cache. Set it if you aren't using a Railway volume |
+| `ORDERS_FILE`, `LICENSES_FILE`, `CACHE_FILE` | inside the data folder | Optional per-file overrides |
 | `TRUST_PROXY` | unset | Set to `1` when running behind a proxy or load balancer |
-| `CACHE_FILE` | `backend/data/cache.json` | Where the cache is saved |
 
 See [PRIVACY.md](PRIVACY.md) and [docs/CHROME_WEB_STORE_CHECKLIST.md](docs/CHROME_WEB_STORE_CHECKLIST.md) for publishing.
 

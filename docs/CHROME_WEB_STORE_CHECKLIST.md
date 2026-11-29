@@ -4,12 +4,12 @@ iSolveAI is a Chrome extension, so it goes on the **Chrome Web Store**, not Goog
 
 ## 1. Before you submit
 
-- [ ] **Deploy the backend** somewhere public with HTTPS (the extension currently points at an AWS API Gateway URL). Make sure that deployment runs *this* backend code, not an older copy.
+- [ ] **Deploy the backend** following [DEPLOY_RAILWAY.md](DEPLOY_RAILWAY.md), then run `node scripts/set-api-url.mjs https://YOUR-DOMAIN` so the extension points at it. Make sure the deployment runs *this* backend code, not an older copy.
 - [ ] Set `GEMINI_API_KEY` on the server. Optionally set `DAILY_LIMIT_PER_INSTALL`, `DAILY_LIMIT_PER_IP` and `DAILY_LIMIT_GLOBAL`. The global limit is your hard ceiling on AI spend per day.
-- [ ] If the server sits behind a load balancer or API Gateway, set `TRUST_PROXY=1`. Without it, every user looks like the same IP and the per-IP limit will block everyone.
-- [ ] If you deploy on **AWS Lambda**, the local cache file won't persist. Swap `ExplanationCache` for DynamoDB, or host the backend on a normal server or container instead.
+- [ ] Check `/health` shows **your own public IP** as `yourIp`. If it doesn't, every user looks like the same IP and the per-IP limit will block everyone (see the guide).
+- [ ] Make sure a **volume** is attached, so licenses, orders and the cache survive redeploys. The server turns payments off if it can't find one.
 - [ ] In Google AI Studio / Cloud, **set a spending cap or billing alert** on the API key.
-- [ ] Update `ISOLVEAI_API_URL` in `iSolveAI/config.js` and the `host_permissions` entry in `manifest.json` if the backend URL changes.
+- [ ] If the backend address ever changes, run `scripts/set-api-url.mjs` again (it updates both `config.js` and `manifest.json`).
 - [ ] Host `PRIVACY.md` at a public URL (the GitHub link to the file works) and add your contact email to it.
 - [ ] Test the unpacked extension: `chrome://extensions`, turn on Developer mode, Load unpacked, select the `iSolveAI/` folder. Test both the popup and the right-click "Analyze Error" on a normal web page.
 
@@ -56,6 +56,5 @@ Before listing:
 
 - [ ] Finish the Paynow and PayFast setup and run a **test payment end to end** with each provider's test mode.
 - [ ] **Choose your prices** above your worst-case cost. At the default 150 AI calls a day, one license costs roughly $0.15 a day at most (about $4.50 a month), based on a rough $0.001 per call. Real use will be far lower because of the rules and cache. Re-check Gemini pricing first.
-- [ ] Route **all** of these paths on your server (the simplest way is to proxy everything to it): `/analyze`, `/license`, `/plans`, `/checkout`, `/order/*`, `/pay/*`, `/webhooks/*`.
 - [ ] Mention in the store listing and `PRIVACY.md` that payments are handled by Paynow / PayFast.
 - [ ] Read the current Chrome Web Store policies on paid features before listing, since developers have reported policy questions about payments in extensions.

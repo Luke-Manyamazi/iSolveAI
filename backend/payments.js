@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import express from "express";
 import nodeFetch from "node-fetch";
 import { Paynow } from "paynow";
+import { missingVolume } from "./paths.js";
 
 /**
  * Payments: Paynow (Zimbabwe, EcoCash / OneMoney) and PayFast (South Africa).
@@ -19,7 +20,15 @@ const ORDER_EXPIRY_MS = 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
 export function loadPaymentConfig(env = process.env) {
-  const baseUrl = (env.PUBLIC_BASE_URL || "").replace(/\/+$/, "");
+  // PUBLIC_BASE_URL wins; otherwise use the public address Railway gives the service
+  let baseUrl = (
+    env.PUBLIC_BASE_URL ||
+    (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : "")
+  ).replace(/\/+$/, "");
+
+  // Never take payments if the purchase records would be erased on redeploy
+  if (missingVolume(env)) baseUrl = "";
+
   const secret = env.LICENSE_SECRET || "";
   const cfg = {
     baseUrl,

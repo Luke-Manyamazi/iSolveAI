@@ -12,8 +12,8 @@ import crypto from "node:crypto";
  * To revoke a license, delete its entry (or set "revoked": true). The file is
  * re-read automatically when it changes, no restart needed.
  *
- * Like the cache, this is a local file: fine on a normal server, but on AWS
- * Lambda use DynamoDB (or your payment provider's license API) instead.
+ * Like the cache, this is a local file: fine on one server with a persistent
+ * disk, but on serverless hosts use a database instead.
  */
 export function hashLicense(key) {
   return crypto.createHash("sha256").update(String(key).trim()).digest("hex");

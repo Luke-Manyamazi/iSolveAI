@@ -12,6 +12,7 @@ import { DailyLimiter } from "./limiter.js";
 import { LicenseStore } from "./licenses.js";
 import { OrderStore } from "./orders.js";
 import { loadPaymentConfig, registerPaymentRoutes } from "./payments.js";
+import { dataFile, missingVolume, onRailway } from "./paths.js";
 
 dotenv.config();
 
@@ -87,7 +88,7 @@ export async function callGemini(redactedText) {
 export function createApp({
   callAI = callGemini,
   cache = new ExplanationCache({
-    file: process.env.CACHE_FILE || path.join(__dirname, "data", "cache.json"),
+    file: dataFile("cache.json", process.env.CACHE_FILE),
   }),
   limiter = new DailyLimiter({
     perInstall: Number(process.env.DAILY_LIMIT_PER_INSTALL || 20),
@@ -96,11 +97,11 @@ export function createApp({
     perLicense: Number(process.env.DAILY_LIMIT_PER_LICENSE || 150),
   }),
   licenses = new LicenseStore({
-    file: process.env.LICENSES_FILE || path.join(__dirname, "data", "licenses.json"),
+    file: dataFile("licenses.json", process.env.LICENSES_FILE),
   }),
   upgradeUrl = process.env.UPGRADE_URL || "",
   orders = new OrderStore({
-    file: process.env.ORDERS_FILE || path.join(__dirname, "data", "orders.json"),
+    file: dataFile("orders.json", process.env.ORDERS_FILE),
   }),
   paymentConfig = loadPaymentConfig(),
   paynowClient = null,
@@ -112,7 +113,12 @@ export function createApp({
 
   // Only enable if you run behind a proxy/load balancer you control, otherwise
   // every request looks like it comes from the proxy's IP.
-  if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || true);
+  if (process.env.TRUST_PROXY) {
+    app.set("trust proxy", Number(process.env.TRUST_PROXY) || true);
+  } else if (onRailway()) {
+    // Railway puts its own proxy in front of the app, so use the real client IP
+    app.set("trust proxy", 1);
+  }
 
   app.use(cors());
   app.use(express.json({ limit: "10kb" }));
@@ -120,9 +126,17 @@ export function createApp({
   const inFlight = new Map();
   const stats = { rule: 0, cache: 0, ai: 0, limited: 0, failed: 0 };
 
-  app.get("/health", (_req, res) => {
-    res.json({ ok: true, cacheEntries: cache.size, stats });
+  // yourIp lets you confirm after deploying that the server sees real client
+  // addresses (it should be your own public IP, not an internal one).
+  app.get("/health", (req, res) => {
+    res.json({ ok: true, cacheEntries: cache.size, yourIp: req.ip, stats });
   });
+
+  // Save everything to disk now (used on shutdown so a redeploy loses nothing)
+  app.locals.flush = () => {
+    cache.saveNow?.();
+    orders.saveNow?.();
+  };
 
   // Lets the extension confirm a pasted license key straight away
   const licenseChecks = new Map();
@@ -246,7 +260,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!process.env.GEMINI_API_KEY) {
     console.warn("⚠️  GEMINI_API_KEY is not set. AI fallback will fail.");
   }
-  createApp().listen(port, () =>
-    console.log(`✅ Backend running on http://localhost:${port}`)
+  if (missingVolume()) {
+    console.error(
+      "❌ No volume is attached. Licenses, orders and the cache would be erased on every redeploy, so payments are switched OFF. " +
+        "Attach a Railway volume (or set DATA_DIR) and redeploy."
+    );
+  }
+
+  const app = createApp();
+  const server = app.listen(port, () =>
+    console.log(`✅ Backend running on port ${port}`)
   );
+
+  // Railway stops the old copy when you redeploy: save everything first
+  const shutdown = () => {
+    app.locals.flush();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }
