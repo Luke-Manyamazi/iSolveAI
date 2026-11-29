@@ -43,12 +43,11 @@ chrome.runtime.onMessage.addListener(async (request) => {
   let explanation = "No explanation available.";
   try {
     // Call backend
-    const API_URL = "https://2v26rfw8ph.execute-api.eu-north-1.amazonaws.com/prod/analyze";
-
-    const res = await fetch(API_URL, {
+    const installId = await getInstallId();
+    const res = await fetch(ISOLVEAI_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ errorText })
+      body: JSON.stringify({ errorText: request.errorText, installId })
     });
     const data = await res.json();
 
@@ -58,7 +57,9 @@ chrome.runtime.onMessage.addListener(async (request) => {
       explanation = data.choices[0].message.content;
     } else if (data.error) {
       explanation =
-        "Error from backend: " + (data.error.message || JSON.stringify(data.error));
+        typeof data.error === "string"
+          ? data.error
+          : "Error from backend: " + (data.error.message || JSON.stringify(data.error));
     }
   } catch (err) {
     explanation = "Error: " + err.message;

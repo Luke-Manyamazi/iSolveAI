@@ -2,57 +2,187 @@ import express from "express";
 import cors from "cors";
 import fetch from "node-fetch";
 import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { redact, normalizeForKey, hashKey } from "./normalize.js";
+import { matchRule } from "./rules.js";
+import { ExplanationCache } from "./cache.js";
+import { DailyLimiter } from "./limiter.js";
 
 dotenv.config();
-const app = express();
-app.use(cors());
-app.use(express.json());
 
-// POST route to analyze errors
-app.post("/analyze", async (req, res) => {
-  const { errorText } = req.body;
-  if (!errorText) {
-    return res.status(400).json({ error: "No error text provided" });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const AI_TIMEOUT_MS = 20000;
+
+/** Calls Gemini with the already-redacted error text. Throws on failure. */
+export async function callGemini(redactedText) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("Server is missing GEMINI_API_KEY");
+
+  const generationConfig = { maxOutputTokens: 800, temperature: 0.3 };
+  // 2.5 Flash bills "thinking" tokens as output. Turn them off for short
+  // explanations to keep costs down. Override with GEMINI_THINKING_BUDGET.
+  if (/2\.5-flash/.test(GEMINI_MODEL)) {
+    generationConfig.thinkingConfig = {
+      thinkingBudget: Number(process.env.GEMINI_THINKING_BUDGET ?? 0),
+    };
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+
   try {
-    // Call Gemini API
     const response = await fetch(
-      // eslint-disable-next-line no-undef
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [
             {
               role: "user",
               parts: [
                 {
-                  text: `You are an expert IT technician. Explain this error in simple terms and provide troubleshooting steps:\n\n${errorText}`,
+                  text:
+                    "You are an expert IT technician. Explain this error in simple terms, then give short numbered troubleshooting steps. " +
+                    "Be concise (under 200 words). Placeholders like <path> or <ip> stand for details that were removed for privacy; don't ask for them.\n\n" +
+                    redactedText,
                 },
               ],
             },
           ],
+          generationConfig,
         }),
       }
     );
 
     const data = await response.json();
 
-    if (data.candidates && data.candidates.length > 0) {
-      const explanation = data.candidates[0].content.parts[0].text;
-      res.json({ explanation });
-    } else {
-      res
-        .status(500)
-        .json({ error: data.error || "No explanation generated." });
+    if (!response.ok) {
+      const msg = data?.error?.message || `Gemini returned ${response.status}`;
+      throw new Error(msg);
     }
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
 
-app.listen(3000, () =>
-  console.log("✅ Backend running on http://localhost:3000")
-);
+    const parts = data?.candidates?.[0]?.content?.parts;
+    const text = Array.isArray(parts)
+      ? parts.map((p) => p.text || "").join("").trim()
+      : "";
+    if (!text) throw new Error("No explanation generated.");
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function createApp({
+  callAI = callGemini,
+  cache = new ExplanationCache({
+    file: process.env.CACHE_FILE || path.join(__dirname, "data", "cache.json"),
+  }),
+  limiter = new DailyLimiter({
+    perInstall: Number(process.env.DAILY_LIMIT_PER_INSTALL || 20),
+    perIp: Number(process.env.DAILY_LIMIT_PER_IP || 60),
+    global: Number(process.env.DAILY_LIMIT_GLOBAL || 1000),
+  }),
+} = {}) {
+  const app = express();
+
+  // Only enable if you run behind a proxy/load balancer you control, otherwise
+  // every request looks like it comes from the proxy's IP.
+  if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || true);
+
+  app.use(cors());
+  app.use(express.json({ limit: "10kb" }));
+
+  const inFlight = new Map();
+  const stats = { rule: 0, cache: 0, ai: 0, limited: 0, failed: 0 };
+
+  app.get("/health", (_req, res) => {
+    res.json({ ok: true, cacheEntries: cache.size, stats });
+  });
+
+  app.post("/analyze", async (req, res) => {
+    const { errorText, installId } = req.body || {};
+    if (typeof errorText !== "string" || !errorText.trim()) {
+      return res.status(400).json({ error: "No error text provided" });
+    }
+
+    const redacted = redact(errorText);
+    const key = hashKey(normalizeForKey(redacted));
+
+    // 1) Rules: instant and free
+    const rule = matchRule(redacted);
+    if (rule) {
+      stats.rule++;
+      return res.json({ explanation: rule.explanation, source: "rule" });
+    }
+
+    // 2) Cache: answers we already paid for once
+    const cached = cache.get(key);
+    if (cached) {
+      stats.cache++;
+      return res.json({ explanation: cached, source: "cache" });
+    }
+
+    // 3) AI, limited so cost stays bounded
+    const ip = req.ip || "unknown";
+    const id =
+      typeof installId === "string" && /^[\w-]{8,64}$/.test(installId)
+        ? installId
+        : `ip:${ip}`;
+
+    // Identical errors arriving at the same moment share one AI call.
+    let pending = inFlight.get(key);
+    const isLeader = !pending;
+
+    if (isLeader) {
+      const gate = limiter.consume(id, ip);
+      if (!gate.ok) {
+        stats.limited++;
+        const message =
+          gate.reason === "global"
+            ? "The service is very busy today. Please try again tomorrow."
+            : "You've reached today's free analysis limit. It resets daily.";
+        return res.status(429).json({ error: message, limited: true });
+      }
+      pending = callAI(redacted).finally(() => inFlight.delete(key));
+      inFlight.set(key, pending);
+    }
+
+    try {
+      const explanation = await pending;
+      if (isLeader) {
+        stats.ai++;
+        cache.set(key, explanation);
+      }
+      return res.json({ explanation, source: "ai" });
+    } catch (err) {
+      stats.failed++;
+      if (isLeader) limiter.refund(id, ip);
+      console.error("AI call failed:", err.message);
+      return res
+        .status(502)
+        .json({ error: "The AI service is unavailable right now. Please try again." });
+    }
+  });
+
+  return app;
+}
+
+// Start the server only when run directly (not when imported by tests)
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = process.env.PORT || 3000;
+  if (!process.env.GEMINI_API_KEY) {
+    console.warn("⚠️  GEMINI_API_KEY is not set. AI fallback will fail.");
+  }
+  createApp().listen(port, () =>
+    console.log(`✅ Backend running on http://localhost:${port}`)
+  );
+}

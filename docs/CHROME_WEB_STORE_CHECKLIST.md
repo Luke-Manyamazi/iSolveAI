@@ -1,0 +1,55 @@
+# Publishing iSolveAI to the Chrome Web Store
+
+iSolveAI is a Chrome extension, so it goes on the **Chrome Web Store**, not Google Play. Google Play is for Android apps. Once listed, the extension also installs on Edge, Brave and other Chromium browsers.
+
+## 1. Before you submit
+
+- [ ] **Deploy the backend** somewhere public with HTTPS (the extension currently points at an AWS API Gateway URL). Make sure that deployment runs *this* backend code, not an older copy.
+- [ ] Set `GEMINI_API_KEY` on the server. Optionally set `DAILY_LIMIT_PER_INSTALL`, `DAILY_LIMIT_PER_IP` and `DAILY_LIMIT_GLOBAL`. The global limit is your hard ceiling on AI spend per day.
+- [ ] If the server sits behind a load balancer or API Gateway, set `TRUST_PROXY=1`. Without it, every user looks like the same IP and the per-IP limit will block everyone.
+- [ ] If you deploy on **AWS Lambda**, the local cache file won't persist. Swap `ExplanationCache` for DynamoDB, or host the backend on a normal server or container instead.
+- [ ] In Google AI Studio / Cloud, **set a spending cap or billing alert** on the API key.
+- [ ] Update `ISOLVEAI_API_URL` in `iSolveAI/config.js` and the `host_permissions` entry in `manifest.json` if the backend URL changes.
+- [ ] Host `PRIVACY.md` at a public URL (the GitHub link to the file works) and add your contact email to it.
+- [ ] Test the unpacked extension: `chrome://extensions`, turn on Developer mode, Load unpacked, select the `iSolveAI/` folder. Test both the popup and the right-click "Analyze Error" on a normal web page.
+
+## 2. Developer account
+
+- Register at the Chrome Web Store Developer Dashboard with a Google account. There is a one-time registration fee (about $5 at the time of writing; confirm in the dashboard).
+
+## 3. Package
+
+- Zip the **contents** of the `iSolveAI/` folder (so `manifest.json` is at the top level of the zip). Exclude `icon.png` at the folder root (the 2.7 MB source image) to keep the package small.
+
+## 4. Store listing
+
+You will be asked for:
+
+- [ ] Name, short description, detailed description. Say clearly that selected/pasted text is sent to a server and processed by AI.
+- [ ] Icon 128x128 (already in `icons/`).
+- [ ] At least one screenshot and a small promo tile. Check the dashboard for the exact required sizes.
+- [ ] Category (e.g. Developer Tools or Productivity) and language.
+- [ ] Privacy policy URL.
+
+## 5. Privacy practices tab (where most rejections happen)
+
+- [ ] **Single purpose:** "Explains error messages the user selects or pastes, using AI, and suggests troubleshooting steps."
+- [ ] **Permission justifications:**
+  - `contextMenus`: adds the right-click "Analyze Error" option.
+  - `activeTab` / `scripting`: show the explanation on the page the user selected text on.
+  - `storage`: stores an anonymous random install ID used for fair-use limits.
+  - Host permission for the API URL: sends the text the user chose to the analysis server.
+  - Content script on all sites: needed to show the explanation tooltip next to selected text on any page. (Reviewers sometimes question broad access. If you get pushback, switch to injecting the script on demand with `activeTab` + `scripting` instead of `<all_urls>`.)
+- [ ] **Data disclosure:** declare that the extension handles *website content / user-provided text* (the text the user analyzes), and that it is sent off-device. Certify that it isn't sold or used for unrelated purposes.
+- [ ] Confirm the code is not obfuscated and loads no remote code. (iSolveAI loads none.)
+
+## 6. Submit and wait
+
+- [ ] Submit for review. Review times vary, and new developers sometimes wait longer.
+- [ ] Read any rejection email carefully; fixes are usually a permission justification or privacy wording.
+
+## 7. Making money (later)
+
+The Chrome Web Store has no built-in payments, so charging means adding a third-party service (for example ExtensionPay, Paddle, or your own Stripe backend). Subscription-based extensions have drawn policy questions on the Chrome extensions forum, so read the current Chrome Web Store policies before building it.
+
+A sensible first release is **free with the daily limit**. Once you see real usage and cost, add a paid tier that raises the limit. The server already separates free answers (rules and cache) from paid ones (AI calls), so a paid tier only needs to change the limit for upgraded installs.

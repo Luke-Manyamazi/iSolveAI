@@ -100,10 +100,32 @@ Start the backend using the repository's Node.js entry point, then ensure the ex
 
 - Dark mode
 - Error categorization by operating system and application type
-- Caching and rate limiting for repeated analyses
 - Additional AI model providers
 - Hosted backend deployment
 - Improved diagnostics and troubleshooting history
+- Paid tier with higher daily limits
+
+## How the backend keeps costs low
+
+Each request goes through three steps, cheapest first:
+
+1. **Rules** answer very common errors (`ECONNREFUSED`, `ENOENT`, Windows `0x8007000D`, SSL problems and more) instantly and for free. Add your own in `backend/rules.js`.
+2. **Shared cache** returns answers the AI already produced for the same error. Text is redacted first (paths, emails, IPs, tokens) so the same error from different users produces the same cache entry, and no personal details are stored.
+3. **Gemini** is called only when nothing local matches. Its answer is saved to the cache for next time. AI calls are limited per install, per IP and globally per day.
+
+Run the tests with `cd backend && npm test`.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | none | Required for the AI fallback |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
+| `DAILY_LIMIT_PER_INSTALL` | 20 | Free AI analyses per install per day |
+| `DAILY_LIMIT_PER_IP` | 60 | AI analyses per IP per day |
+| `DAILY_LIMIT_GLOBAL` | 1000 | Hard daily ceiling on AI calls for the whole service |
+| `TRUST_PROXY` | unset | Set to `1` when running behind a proxy or load balancer |
+| `CACHE_FILE` | `backend/data/cache.json` | Where the cache is saved |
+
+See [PRIVACY.md](PRIVACY.md) and [docs/CHROME_WEB_STORE_CHECKLIST.md](docs/CHROME_WEB_STORE_CHECKLIST.md) for publishing.
 
 ## Security Note
 

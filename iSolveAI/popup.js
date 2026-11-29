@@ -30,13 +30,11 @@ async function analyzeError(errorText) {
       explanation = response.output_text || "⚠️ No explanation generated.";
     } else {
       // Send to backend (Gemini API)
-      const API_URL = "https://2v26rfw8ph.execute-api.eu-north-1.amazonaws.com/prod/analyze";
-
-      const res = await fetch(API_URL, {
+      const installId = await getInstallId();
+      const res = await fetch(ISOLVEAI_API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ errorText }),
-        // keep default credentials/mode; backend should handle CORS
+        body: JSON.stringify({ errorText, installId }),
       });
 
       if (!res.ok) {
@@ -89,12 +87,4 @@ copyBtn.addEventListener("click", () => {
 // Close button
 closeBtn.addEventListener("click", () => {
   window.close();
-});
-
-// Context menu support
-chrome.runtime.onMessage.addListener((request) => {
-  if (request.errorText) {
-    errorTextArea.value = request.errorText;
-    analyzeError(request.errorText);
-  }
 });
