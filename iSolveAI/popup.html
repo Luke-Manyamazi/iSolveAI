@@ -31,8 +31,25 @@
         </div>
       </div>
 
-      <details class="license-box">
-        <summary>License key</summary>
+      <details id="upgradeDetails" class="license-box">
+        <summary>Upgrade or enter license key</summary>
+
+        <div id="planBox" class="hidden">
+          <p id="planIntro" class="small"></p>
+          <div id="planButtons"></div>
+          <div id="payForm" class="hidden">
+            <input id="payEmail" type="email" placeholder="Email address" autocomplete="email" />
+            <input id="payPhone" type="tel" placeholder="Mobile number, e.g. 0771234567" autocomplete="tel" />
+            <select id="payMethod">
+              <option value="ecocash">EcoCash</option>
+              <option value="onemoney">OneMoney</option>
+            </select>
+            <button id="payNowBtn">Pay</button>
+          </div>
+          <div id="payStatus" class="small"></div>
+        </div>
+
+        <p class="small">Already paid? Paste your license key:</p>
         <input id="licenseInput" type="text" placeholder="Paste your license key" />
         <button id="saveLicenseBtn">Save</button>
         <span id="licenseStatus"></span>

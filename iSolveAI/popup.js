@@ -9,6 +9,16 @@ const upgradeLink = document.getElementById("upgradeLink");
 const licenseInput = document.getElementById("licenseInput");
 const saveLicenseBtn = document.getElementById("saveLicenseBtn");
 const licenseStatus = document.getElementById("licenseStatus");
+const upgradeDetails = document.getElementById("upgradeDetails");
+const planBox = document.getElementById("planBox");
+const planIntro = document.getElementById("planIntro");
+const planButtons = document.getElementById("planButtons");
+const payForm = document.getElementById("payForm");
+const payEmail = document.getElementById("payEmail");
+const payPhone = document.getElementById("payPhone");
+const payMethod = document.getElementById("payMethod");
+const payNowBtn = document.getElementById("payNowBtn");
+const payStatus = document.getElementById("payStatus");
 
 // Guard: if essential elements are missing, don't initialize handlers
 if (!analyzeBtn || !resultDiv || !errorTextArea) {
@@ -42,6 +52,7 @@ async function analyzeError(errorText) {
         upgradeLink.href = upgradeUrl;
         upgradeBox.classList.remove("hidden");
       }
+      if (data && data.limited) upgradeDetails.open = true;
 
       if (data && data.explanation) {
         explanation = data.explanation;
@@ -113,3 +124,122 @@ saveLicenseBtn.addEventListener("click", async () => {
   licenseStatus.textContent =
     valid === true ? "✅ License activated" : "Saved (couldn't verify right now)";
 });
+
+// ---------------------------------------------------------------------------
+// Buying a license
+// ---------------------------------------------------------------------------
+let selectedProvider = null;
+let plans = null;
+let watchTimer = null;
+
+function priceLabel(p) {
+  const amount = Number(p.amount).toFixed(2);
+  return p.currency ? `${p.currency} ${amount}` : amount;
+}
+
+function setPayStatus(text) {
+  payStatus.textContent = text;
+}
+
+async function loadPlans() {
+  plans = await getPlans();
+  if (!plans || !plans.providers || plans.providers.length === 0) return;
+  planBox.classList.remove("hidden");
+  planIntro.textContent = `Get a higher daily limit for ${plans.days} days. Pay once, no subscription.`;
+  planButtons.textContent = "";
+  for (const p of plans.providers) {
+    const btn = document.createElement("button");
+    btn.textContent = `${p.label}: ${priceLabel(p)}`;
+    btn.addEventListener("click", () => selectProvider(p, btn));
+    planButtons.appendChild(btn);
+  }
+}
+
+function selectProvider(provider, btn) {
+  selectedProvider = provider;
+  for (const b of planButtons.children) b.classList.remove("selected");
+  btn.classList.add("selected");
+  const isPaynow = provider.id === "paynow";
+  payEmail.classList.toggle("hidden", !isPaynow);
+  payPhone.classList.toggle("hidden", !isPaynow);
+  payMethod.classList.toggle("hidden", !isPaynow);
+  payNowBtn.textContent = `Pay ${priceLabel(provider)}`;
+  payForm.classList.remove("hidden");
+  setPayStatus("");
+}
+
+async function startPayment() {
+  if (!selectedProvider) return;
+  const body = { provider: selectedProvider.id };
+  if (selectedProvider.id === "paynow") {
+    body.email = payEmail.value.trim();
+    body.phone = payPhone.value.trim();
+    body.method = payMethod.value;
+    if (!body.email || !body.phone) {
+      setPayStatus("Enter your email and mobile number.");
+      return;
+    }
+  }
+
+  payNowBtn.disabled = true;
+  setPayStatus("Starting payment...");
+  const { ok, data } = await startCheckout(body);
+  payNowBtn.disabled = false;
+
+  if (!ok || !data.orderId) {
+    setPayStatus(data.error || "Couldn't start the payment. Please try again.");
+    return;
+  }
+
+  await setPendingOrder(data.orderId);
+  chrome.alarms.create(ISOLVEAI_ORDER_ALARM, { periodInMinutes: 1 });
+
+  const link = safeUpgradeUrl(data.redirectUrl);
+  if (link) {
+    setPayStatus("Complete the payment in the new tab. Your license activates automatically afterwards.");
+    chrome.tabs.create({ url: link });
+  } else {
+    setPayStatus(data.instructions || "Approve the payment on your phone.");
+  }
+  watchOrder();
+}
+
+// While the popup is open, check often. If it closes, the background alarm
+// keeps checking once a minute.
+function watchOrder() {
+  clearInterval(watchTimer);
+  watchTimer = setInterval(async () => {
+    const status = await checkPendingOrder();
+    if (status === "pending") return;
+    clearInterval(watchTimer);
+    chrome.alarms.clear(ISOLVEAI_ORDER_ALARM);
+    if (status === "paid") {
+      setPayStatus(`✅ Payment received. Your license is active for ${plans ? plans.days : 30} days.`);
+      licenseStatus.textContent = "✅ License activated";
+      payForm.classList.add("hidden");
+      chrome.action.setBadgeText({ text: "" });
+    } else if (status === "failed") {
+      setPayStatus("Payment was cancelled or didn't go through. You weren't charged.");
+    } else if (status === "expired") {
+      setPayStatus("That payment timed out. If you were charged, contact support with your payment reference.");
+    }
+  }, 3000);
+}
+
+payNowBtn.addEventListener("click", startPayment);
+
+// On open: clear the "paid" badge, load options, and resume any waiting payment
+(async () => {
+  chrome.action.setBadgeText({ text: "" });
+  await loadPlans();
+  const status = await checkPendingOrder();
+  if (status === "paid") {
+    upgradeDetails.open = true;
+    setPayStatus("✅ Payment received. Your license is active.");
+    licenseStatus.textContent = "✅ License activated";
+  } else if (status === "pending") {
+    upgradeDetails.open = true;
+    setPayStatus("Waiting for your payment to be confirmed...");
+    watchOrder();
+  }
+})();

@@ -50,13 +50,12 @@ You will be asked for:
 
 ## 7. Paid tier
 
-How it works: free users get a daily AI limit. When they hit it, the extension shows an **Upgrade** link. After they pay, you send them a license key (`node scripts/create-license.js`), and they paste it into the extension's "License key" box for a higher limit.
+Free users get a daily AI limit. When they reach it, the extension offers **EcoCash / OneMoney via Paynow (Zimbabwe)** and **PayFast (South Africa)**. See [PAYMENTS_SETUP.md](PAYMENTS_SETUP.md) for the full setup.
 
-Still to do on your side:
+Before listing:
 
-- [ ] **Pick a payment provider and create a checkout link**, then set it as `UPGRADE_URL`. Check that the provider can pay out in the country where you're based before choosing; this varies a lot and I couldn't verify it for you. A "merchant of record" service (it handles sales tax for you) is simpler for a solo developer than raw Stripe. The Chrome Web Store has no built-in payments.
-- [ ] **Choose a price above your worst-case cost.** At the default 150 AI calls a day, one license costs roughly $0.15 a day at most (about $4.50 a month), based on a rough $0.001 per call. Real use will be well below that because of the rules and cache. Re-check Gemini pricing before setting the price.
-- [ ] **Route `/license` in API Gateway** (if you stay on AWS) in addition to `/analyze`, otherwise the extension can't verify a key when it is saved. It still saves the key, but shows "couldn't verify right now".
-- [ ] Decide how licenses are issued. Manually with the script is fine to start; once sales grow, have your provider's webhook call a small endpoint that creates the key and emails it.
-- [ ] Update the store description and `PRIVACY.md` with your provider's name.
-- [ ] Read the current Chrome Web Store policies on paid features and subscriptions before listing, since developers have reported policy questions about subscriptions in extensions.
+- [ ] Finish the Paynow and PayFast setup and run a **test payment end to end** with each provider's test mode.
+- [ ] **Choose your prices** above your worst-case cost. At the default 150 AI calls a day, one license costs roughly $0.15 a day at most (about $4.50 a month), based on a rough $0.001 per call. Real use will be far lower because of the rules and cache. Re-check Gemini pricing first.
+- [ ] Route **all** of these paths on your server (the simplest way is to proxy everything to it): `/analyze`, `/license`, `/plans`, `/checkout`, `/order/*`, `/pay/*`, `/webhooks/*`.
+- [ ] Mention in the store listing and `PRIVACY.md` that payments are handled by Paynow / PayFast.
+- [ ] Read the current Chrome Web Store policies on paid features before listing, since developers have reported policy questions about payments in extensions.

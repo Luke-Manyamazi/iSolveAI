@@ -18,6 +18,8 @@ iSolveAI is a browser extension that explains error messages. This policy descri
 
 **License key (optional, paid tier).** If you buy a higher limit and enter a license key, it is stored in your browser's local extension storage and sent with your requests so the server can confirm your purchase. The server stores only a one-way hash of license keys. Payments are handled by our payment provider; iSolveAI never sees your card details.
 
+**Payments.** If you buy a license, payment is handled by Paynow (Zimbabwe) or PayFast (South Africa), not by iSolveAI. For EcoCash or OneMoney we pass the email address and mobile number you enter straight to Paynow to start the payment; we do not store them. PayFast collects your details on its own page. We keep only an anonymous order record (a random order ID, the amount and whether it was paid). We never see your card details, wallet PIN or bank information. The providers handle your data under their own privacy policies.
+
 **IP address.** Your IP address is used in server memory to enforce usage limits and prevent abuse. It is not stored with your errors.
 
 ## What we do not do
@@ -25,7 +27,7 @@ iSolveAI is a browser extension that explains error messages. This policy descri
 - We do not sell your data.
 - We do not use your data for advertising.
 - We do not track your browsing or read pages you have not asked us to analyze.
-- We do not transfer your data to third parties except Google (Gemini) as described above, or where the law requires it.
+- We do not transfer your data to third parties except Google (Gemini) and, if you buy a license, Paynow or PayFast as described above, or where the law requires it.
 
 ## Your choices
 

@@ -55,6 +55,14 @@ export class LicenseStore {
     return hash;
   }
 
+  /** Adds the license only if it doesn't exist yet. Safe to call twice. */
+  ensure(key, meta = {}) {
+    this.reload();
+    if (this.entries[hashLicense(key)]) return false;
+    this.add(key, meta);
+    return true;
+  }
+
   add(key, meta = {}) {
     this.reload();
     this.entries[hashLicense(key)] = { createdAt: new Date().toISOString(), ...meta };

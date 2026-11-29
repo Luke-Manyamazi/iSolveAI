@@ -10,6 +10,8 @@ import { matchRule } from "./rules.js";
 import { ExplanationCache } from "./cache.js";
 import { DailyLimiter } from "./limiter.js";
 import { LicenseStore } from "./licenses.js";
+import { OrderStore } from "./orders.js";
+import { loadPaymentConfig, registerPaymentRoutes } from "./payments.js";
 
 dotenv.config();
 
@@ -97,6 +99,12 @@ export function createApp({
     file: process.env.LICENSES_FILE || path.join(__dirname, "data", "licenses.json"),
   }),
   upgradeUrl = process.env.UPGRADE_URL || "",
+  orders = new OrderStore({
+    file: process.env.ORDERS_FILE || path.join(__dirname, "data", "orders.json"),
+  }),
+  paymentConfig = loadPaymentConfig(),
+  paynowClient = null,
+  fetchImpl,
 } = {}) {
   // Only ever hand the extension a plain https link
   const safeUpgradeUrl = /^https:\/\/[^\s]+$/i.test(upgradeUrl) ? upgradeUrl : null;
@@ -128,6 +136,15 @@ export function createApp({
 
     const valid = !!licenses.validate((req.body || {}).licenseKey);
     res.json({ valid });
+  });
+
+  // Paynow (Zimbabwe) and PayFast (South Africa) purchases
+  registerPaymentRoutes(app, {
+    config: paymentConfig,
+    orders,
+    licenses,
+    paynowClient,
+    fetchImpl,
   });
 
   app.post("/analyze", async (req, res) => {

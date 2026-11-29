@@ -149,3 +149,37 @@ pre {
   display: block;
   margin-top: 4px;
 }
+
+.small {
+  font-size: 12px;
+  color: #666;
+  margin: 8px 0 4px;
+}
+
+#planButtons button {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  text-align: left;
+  background: #1f2937;
+}
+
+#planButtons button.selected {
+  background: #007bff;
+}
+
+#payForm input,
+#payForm select {
+  display: block;
+  width: 92%;
+  box-sizing: border-box;
+  padding: 6px;
+  margin: 6px 0 0;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+#payStatus {
+  min-height: 16px;
+}

@@ -114,9 +114,20 @@ Each request goes through three steps, cheapest first:
 
 ### Free and paid tiers
 
-When a free user reaches their daily limit, the extension shows an **Upgrade** link (`UPGRADE_URL`). After they pay, you give them a license key. They paste it into the extension's "License key" box, which raises their daily limit (`DAILY_LIMIT_PER_LICENSE`) and exempts them from the free per-IP and global caps.
+When a free user reaches their daily limit, the extension opens an **Upgrade** panel. A paid license raises their daily limit (`DAILY_LIMIT_PER_LICENSE`) and exempts them from the free per-IP and global caps.
 
-Create a key after a purchase:
+### Paying
+
+- **Zimbabwe:** [Paynow](https://www.paynow.co.zw) with **EcoCash** or **OneMoney**. The customer enters their email and mobile number, approves the prompt on their phone, and the license activates automatically.
+- **South Africa:** [PayFast](https://payfast.io). The customer is sent to PayFast's checkout page; the license activates automatically when PayFast confirms the payment.
+
+Each purchase is a one-off payment for `LICENSE_DAYS` days (default 30), with no auto-renewal. The server confirms every payment with the provider before issuing a key. Paynow is checked directly via its poll URL, and PayFast notifications are checked for signature, amount and PayFast's own "validate" call. Keys are derived from the order with an HMAC secret, and only a hash is stored. Orders hold no email or phone number.
+
+Setup steps for each provider are in [docs/PAYMENTS_SETUP.md](docs/PAYMENTS_SETUP.md). Copy `backend/.env.example` to `backend/.env` to configure.
+
+### Issuing a key by hand
+
+You can still create a key manually (for example for a free trial or a customer who paid another way):
 
 ```bash
 cd backend
@@ -135,7 +146,16 @@ Run the tests with `cd backend && npm test`.
 | `DAILY_LIMIT_PER_IP` | 60 | AI analyses per IP per day |
 | `DAILY_LIMIT_GLOBAL` | 1000 | Hard daily ceiling on free AI calls for the whole service |
 | `DAILY_LIMIT_PER_LICENSE` | 150 | AI analyses per paid license per day |
-| `UPGRADE_URL` | unset | https checkout/pricing link shown when the free limit is reached |
+| `UPGRADE_URL` | unset | Optional extra https link shown when the free limit is reached |
+| `PUBLIC_BASE_URL` | unset | Public https address of this server (payment callbacks). Payments stay off without it |
+| `LICENSE_SECRET` | unset | 16+ character secret for deriving license keys. Required for payments |
+| `LICENSE_DAYS` | 30 | How long a purchased license lasts |
+| `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` | unset | From your Paynow integration |
+| `PAYNOW_AMOUNT` | unset | Price, in the currency your Paynow integration receives |
+| `PAYFAST_MERCHANT_ID` / `PAYFAST_MERCHANT_KEY` / `PAYFAST_PASSPHRASE` | unset | From your PayFast account |
+| `PAYFAST_AMOUNT` | unset | Price in ZAR |
+| `PAYFAST_SANDBOX` | false | `true` to use PayFast's sandbox while testing |
+| `ORDERS_FILE` | `backend/data/orders.json` | Where purchase records are saved |
 | `LICENSES_FILE` | `backend/data/licenses.json` | Where hashed license keys are stored |
 | `TRUST_PROXY` | unset | Set to `1` when running behind a proxy or load balancer |
 | `CACHE_FILE` | `backend/data/cache.json` | Where the cache is saved |
