@@ -41,15 +41,11 @@ chrome.runtime.onMessage.addListener(async (request) => {
   }
 
   let explanation = "No explanation available.";
+  let upgradeUrl = null;
   try {
     // Call backend
-    const installId = await getInstallId();
-    const res = await fetch(ISOLVEAI_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ errorText: request.errorText, installId })
-    });
-    const data = await res.json();
+    const data = await callBackend(request.errorText);
+    upgradeUrl = safeUpgradeUrl(data.upgradeUrl);
 
     if (data.explanation) {
       explanation = data.explanation;
@@ -66,6 +62,18 @@ chrome.runtime.onMessage.addListener(async (request) => {
   }
 
   tooltip.textContent = explanation;
+
+  if (upgradeUrl) {
+    const link = document.createElement("a");
+    link.href = upgradeUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Upgrade for a higher limit";
+    link.style.display = "block";
+    link.style.marginTop = "8px";
+    link.style.color = "#93c5fd";
+    tooltip.appendChild(link);
+  }
 
   // Close tooltip on click outside
   const hideTooltip = () => {

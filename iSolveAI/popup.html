@@ -23,7 +23,20 @@
         <h3>Analysis Result</h3>
         <pre id="result"></pre>
         <button id="copyBtn">📋 Copy</button>
+        <div id="upgradeBox" class="upgrade-box hidden">
+          Daily free limit reached.
+          <a id="upgradeLink" href="#" target="_blank" rel="noopener noreferrer"
+            >Upgrade for a higher limit</a
+          >
+        </div>
       </div>
+
+      <details class="license-box">
+        <summary>License key</summary>
+        <input id="licenseInput" type="text" placeholder="Paste your license key" />
+        <button id="saveLicenseBtn">Save</button>
+        <span id="licenseStatus"></span>
+      </details>
     </div>
 
     <script src="config.js"></script>

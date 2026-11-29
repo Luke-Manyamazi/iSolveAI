@@ -48,8 +48,15 @@ You will be asked for:
 - [ ] Submit for review. Review times vary, and new developers sometimes wait longer.
 - [ ] Read any rejection email carefully; fixes are usually a permission justification or privacy wording.
 
-## 7. Making money (later)
+## 7. Paid tier
 
-The Chrome Web Store has no built-in payments, so charging means adding a third-party service (for example ExtensionPay, Paddle, or your own Stripe backend). Subscription-based extensions have drawn policy questions on the Chrome extensions forum, so read the current Chrome Web Store policies before building it.
+How it works: free users get a daily AI limit. When they hit it, the extension shows an **Upgrade** link. After they pay, you send them a license key (`node scripts/create-license.js`), and they paste it into the extension's "License key" box for a higher limit.
 
-A sensible first release is **free with the daily limit**. Once you see real usage and cost, add a paid tier that raises the limit. The server already separates free answers (rules and cache) from paid ones (AI calls), so a paid tier only needs to change the limit for upgraded installs.
+Still to do on your side:
+
+- [ ] **Pick a payment provider and create a checkout link**, then set it as `UPGRADE_URL`. Check that the provider can pay out in the country where you're based before choosing; this varies a lot and I couldn't verify it for you. A "merchant of record" service (it handles sales tax for you) is simpler for a solo developer than raw Stripe. The Chrome Web Store has no built-in payments.
+- [ ] **Choose a price above your worst-case cost.** At the default 150 AI calls a day, one license costs roughly $0.15 a day at most (about $4.50 a month), based on a rough $0.001 per call. Real use will be well below that because of the rules and cache. Re-check Gemini pricing before setting the price.
+- [ ] **Route `/license` in API Gateway** (if you stay on AWS) in addition to `/analyze`, otherwise the extension can't verify a key when it is saved. It still saves the key, but shows "couldn't verify right now".
+- [ ] Decide how licenses are issued. Manually with the script is fine to start; once sales grow, have your provider's webhook call a small endpoint that creates the key and emails it.
+- [ ] Update the store description and `PRIVACY.md` with your provider's name.
+- [ ] Read the current Chrome Web Store policies on paid features and subscriptions before listing, since developers have reported policy questions about subscriptions in extensions.

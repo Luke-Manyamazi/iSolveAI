@@ -60,9 +60,10 @@ test("rules do not match unrelated text or very long traces", () => {
 test("limiter enforces per-install, per-ip and global caps, and refunds", () => {
   const l = new DailyLimiter({ perInstall: 2, perIp: 10, global: 5 });
   assert.ok(l.consume("a", "1.1.1.1").ok);
-  assert.ok(l.consume("a", "1.1.1.1").ok);
+  const second = l.consume("a", "1.1.1.1");
+  assert.ok(second.ok);
   assert.equal(l.consume("a", "1.1.1.1").reason, "install");
-  l.refund("a", "1.1.1.1");
+  l.refund(second.ticket);
   assert.ok(l.consume("a", "1.1.1.1").ok);
 
   const g = new DailyLimiter({ perInstall: 10, perIp: 10, global: 2 });
@@ -188,5 +189,110 @@ test("rejects empty or non-string input", async () => {
     assert.equal((await post({})).status, 400);
     assert.equal((await post({ errorText: "   " })).status, 400);
     assert.equal((await post({ errorText: 123 })).status, 400);
+  });
+});
+
+// ---------- paid tier ----------
+
+import { LicenseStore, generateLicenseKey } from "./licenses.js";
+
+function makeLicenses() {
+  const store = new LicenseStore({});
+  const key = generateLicenseKey();
+  store.entries = {};
+  // add() writes to disk only if a file is set; set entries directly in memory
+  store.save = () => {};
+  store.add(key, { note: "test" });
+  return { store, key };
+}
+
+test("license store validates real keys only and stores hashes", () => {
+  const { store, key } = makeLicenses();
+  assert.ok(store.validate(key));
+  assert.equal(store.validate(key + "x"), null);
+  assert.equal(store.validate("short"), null);
+  assert.equal(store.validate(undefined), null);
+  assert.ok(!JSON.stringify(store.entries).includes(key), "plain key must not be stored");
+});
+
+test("revoked and expired licenses are rejected", () => {
+  const { store, key } = makeLicenses();
+  const hash = store.validate(key);
+  store.entries[hash].revoked = true;
+  assert.equal(store.validate(key), null);
+  store.entries[hash].revoked = false;
+  store.entries[hash].expiresAt = new Date(Date.now() - 1000).toISOString();
+  assert.equal(store.validate(key), null);
+});
+
+test("free user hitting the limit gets an upgrade link", async () => {
+  const limiter = new DailyLimiter({ perInstall: 1, perIp: 10, global: 10 });
+  await withServer(
+    { limiter, upgradeUrl: "https://example.com/upgrade", callAI: async () => "ok" },
+    async (post) => {
+      const id = "install-12345";
+      assert.equal((await post({ errorText: "novel one", installId: id })).status, 200);
+      const limited = await post({ errorText: "novel two", installId: id });
+      assert.equal(limited.status, 429);
+      assert.equal(limited.body.upgradeUrl, "https://example.com/upgrade");
+    }
+  );
+});
+
+test("non-https upgrade URLs are never sent to the extension", async () => {
+  const limiter = new DailyLimiter({ perInstall: 0, perIp: 10, global: 10 });
+  await withServer(
+    { limiter, upgradeUrl: "javascript:alert(1)", callAI: async () => "ok" },
+    async (post) => {
+      const r = await post({ errorText: "novel", installId: "install-12345" });
+      assert.equal(r.status, 429);
+      assert.equal(r.body.upgradeUrl, undefined);
+    }
+  );
+});
+
+test("paying user gets the higher limit and is not blocked by free caps", async () => {
+  const { store, key } = makeLicenses();
+  const limiter = new DailyLimiter({ perInstall: 1, perIp: 1, global: 1, perLicense: 3 });
+  await withServer(
+    { limiter, licenses: store, callAI: async () => "ok" },
+    async (post) => {
+      const base = { installId: "install-12345", licenseKey: key };
+      for (let i = 1; i <= 3; i++) {
+        const r = await post({ ...base, errorText: `novel paid error ${i}` });
+        assert.equal(r.status, 200, `paid call ${i} should succeed`);
+      }
+      const over = await post({ ...base, errorText: "novel paid error 4" });
+      assert.equal(over.status, 429);
+      assert.equal(over.body.upgradeUrl, undefined, "paid users aren't asked to upgrade");
+      // free caps (perInstall 1, global 1) did not apply to the paying user
+    }
+  );
+});
+
+test("invalid license key returns 401 instead of silently acting free", async () => {
+  const { store } = makeLicenses();
+  await withServer({ licenses: store, callAI: async () => "ok" }, async (post) => {
+    const r = await post({
+      errorText: "novel error",
+      installId: "install-12345",
+      licenseKey: "isl_definitely-not-real",
+    });
+    assert.equal(r.status, 401);
+    assert.equal(r.body.invalidLicense, true);
+  });
+});
+
+test("/license endpoint confirms valid and invalid keys", async () => {
+  const { store, key } = makeLicenses();
+  await withServer({ licenses: store }, async (_post, base) => {
+    const check = (licenseKey) =>
+      fetch(`${base}/license`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ licenseKey }),
+      }).then((r) => r.json());
+    assert.deepEqual(await check(key), { valid: true });
+    assert.deepEqual(await check("isl_wrong_wrong_wrong"), { valid: false });
   });
 });

@@ -9,6 +9,7 @@ import { redact, normalizeForKey, hashKey } from "./normalize.js";
 import { matchRule } from "./rules.js";
 import { ExplanationCache } from "./cache.js";
 import { DailyLimiter } from "./limiter.js";
+import { LicenseStore } from "./licenses.js";
 
 dotenv.config();
 
@@ -90,8 +91,15 @@ export function createApp({
     perInstall: Number(process.env.DAILY_LIMIT_PER_INSTALL || 20),
     perIp: Number(process.env.DAILY_LIMIT_PER_IP || 60),
     global: Number(process.env.DAILY_LIMIT_GLOBAL || 1000),
+    perLicense: Number(process.env.DAILY_LIMIT_PER_LICENSE || 150),
   }),
+  licenses = new LicenseStore({
+    file: process.env.LICENSES_FILE || path.join(__dirname, "data", "licenses.json"),
+  }),
+  upgradeUrl = process.env.UPGRADE_URL || "",
 } = {}) {
+  // Only ever hand the extension a plain https link
+  const safeUpgradeUrl = /^https:\/\/[^\s]+$/i.test(upgradeUrl) ? upgradeUrl : null;
   const app = express();
 
   // Only enable if you run behind a proxy/load balancer you control, otherwise
@@ -108,8 +116,22 @@ export function createApp({
     res.json({ ok: true, cacheEntries: cache.size, stats });
   });
 
+  // Lets the extension confirm a pasted license key straight away
+  const licenseChecks = new Map();
+  app.post("/license", (req, res) => {
+    const day = new Date().toISOString().slice(0, 10);
+    const ipKey = `${day}:${req.ip}`;
+    const n = (licenseChecks.get(ipKey) || 0) + 1;
+    licenseChecks.set(ipKey, n);
+    if (licenseChecks.size > 10000) licenseChecks.clear();
+    if (n > 50) return res.status(429).json({ error: "Too many attempts today." });
+
+    const valid = !!licenses.validate((req.body || {}).licenseKey);
+    res.json({ valid });
+  });
+
   app.post("/analyze", async (req, res) => {
-    const { errorText, installId } = req.body || {};
+    const { errorText, installId, licenseKey } = req.body || {};
     if (typeof errorText !== "string" || !errorText.trim()) {
       return res.status(400).json({ error: "No error text provided" });
     }
@@ -138,20 +160,45 @@ export function createApp({
         ? installId
         : `ip:${ip}`;
 
+    // A license key that was sent but isn't valid gets a clear message
+    // instead of silently being treated as a free user.
+    let licenseId = null;
+    if (typeof licenseKey === "string" && licenseKey.trim()) {
+      licenseId = licenses.validate(licenseKey);
+      if (!licenseId) {
+        return res.status(401).json({
+          error: "That license key isn't valid or has expired. Check it in the iSolveAI settings.",
+          invalidLicense: true,
+        });
+      }
+    }
+
     // Identical errors arriving at the same moment share one AI call.
     let pending = inFlight.get(key);
     const isLeader = !pending;
+    let ticket = null;
 
     if (isLeader) {
-      const gate = limiter.consume(id, ip);
+      const gate = limiter.consume(id, ip, licenseId);
       if (!gate.ok) {
         stats.limited++;
+        if (gate.reason === "license") {
+          return res.status(429).json({
+            error: "You've reached today's limit for your license. It resets daily.",
+            limited: true,
+          });
+        }
         const message =
           gate.reason === "global"
-            ? "The service is very busy today. Please try again tomorrow."
-            : "You've reached today's free analysis limit. It resets daily.";
-        return res.status(429).json({ error: message, limited: true });
+            ? "The free service is very busy today. Upgrade for priority access, or try again tomorrow."
+            : "You've reached today's free analysis limit. Upgrade for a higher daily limit, or come back tomorrow.";
+        return res.status(429).json({
+          error: message,
+          limited: true,
+          ...(safeUpgradeUrl ? { upgradeUrl: safeUpgradeUrl } : {}),
+        });
       }
+      ticket = gate.ticket;
       pending = callAI(redacted).finally(() => inFlight.delete(key));
       inFlight.set(key, pending);
     }
@@ -165,7 +212,7 @@ export function createApp({
       return res.json({ explanation, source: "ai" });
     } catch (err) {
       stats.failed++;
-      if (isLeader) limiter.refund(id, ip);
+      if (isLeader) limiter.refund(ticket);
       console.error("AI call failed:", err.message);
       return res
         .status(502)

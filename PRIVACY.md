@@ -16,6 +16,8 @@ iSolveAI is a browser extension that explains error messages. This policy descri
 
 **Anonymous install ID.** The extension generates a random ID and stores it in your browser's local extension storage. It is sent with each request so the server can apply a fair daily usage limit. It is not linked to your name, email or account, and iSolveAI has no accounts.
 
+**License key (optional, paid tier).** If you buy a higher limit and enter a license key, it is stored in your browser's local extension storage and sent with your requests so the server can confirm your purchase. The server stores only a one-way hash of license keys. Payments are handled by our payment provider; iSolveAI never sees your card details.
+
 **IP address.** Your IP address is used in server memory to enforce usage limits and prevent abuse. It is not stored with your errors.
 
 ## What we do not do

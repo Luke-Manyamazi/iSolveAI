@@ -4,6 +4,11 @@ const resultCard = document.getElementById("resultCard");
 const copyBtn = document.getElementById("copyBtn");
 const closeBtn = document.getElementById("closeBtn");
 const errorTextArea = document.getElementById("errorText");
+const upgradeBox = document.getElementById("upgradeBox");
+const upgradeLink = document.getElementById("upgradeLink");
+const licenseInput = document.getElementById("licenseInput");
+const saveLicenseBtn = document.getElementById("saveLicenseBtn");
+const licenseStatus = document.getElementById("licenseStatus");
 
 // Guard: if essential elements are missing, don't initialize handlers
 if (!analyzeBtn || !resultDiv || !errorTextArea) {
@@ -16,6 +21,7 @@ async function analyzeError(errorText) {
   analyzeBtn.disabled = true;
   analyzeBtn.textContent = "Analyzing...";
   resultCard.classList.remove("hidden");
+  upgradeBox.classList.add("hidden");
 
   try {
     let explanation;
@@ -30,22 +36,17 @@ async function analyzeError(errorText) {
       explanation = response.output_text || "⚠️ No explanation generated.";
     } else {
       // Send to backend (Gemini API)
-      const installId = await getInstallId();
-      const res = await fetch(ISOLVEAI_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ errorText, installId }),
-      });
-
-      if (!res.ok) {
-        throw new Error(`Backend responded with ${res.status} ${res.statusText}`);
+      const data = await callBackend(errorText);
+      const upgradeUrl = safeUpgradeUrl(data && data.upgradeUrl);
+      if (upgradeUrl) {
+        upgradeLink.href = upgradeUrl;
+        upgradeBox.classList.remove("hidden");
       }
 
-      const data = await res.json();
       if (data && data.explanation) {
         explanation = data.explanation;
       } else if (data && data.error) {
-        explanation = "⚠️ Error from backend: " +
+        explanation = "⚠️ " +
           (typeof data.error === "string" ? data.error : JSON.stringify(data.error));
       } else {
         explanation = "⚠️ No explanation generated.";
@@ -87,4 +88,28 @@ copyBtn.addEventListener("click", () => {
 // Close button
 closeBtn.addEventListener("click", () => {
   window.close();
+});
+
+// License key (paid tier)
+getLicenseKey().then((key) => {
+  if (key) licenseStatus.textContent = "✅ License saved";
+});
+
+saveLicenseBtn.addEventListener("click", async () => {
+  const key = licenseInput.value.trim();
+  if (!key) {
+    await setLicenseKey("");
+    licenseStatus.textContent = "License removed";
+    return;
+  }
+  licenseStatus.textContent = "Checking...";
+  const valid = await checkLicense(key);
+  if (valid === false) {
+    licenseStatus.textContent = "❌ That key isn't valid";
+    return;
+  }
+  await setLicenseKey(key);
+  licenseInput.value = "";
+  licenseStatus.textContent =
+    valid === true ? "✅ License activated" : "Saved (couldn't verify right now)";
 });

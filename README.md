@@ -103,7 +103,6 @@ Start the backend using the repository's Node.js entry point, then ensure the ex
 - Additional AI model providers
 - Hosted backend deployment
 - Improved diagnostics and troubleshooting history
-- Paid tier with higher daily limits
 
 ## How the backend keeps costs low
 
@@ -113,6 +112,19 @@ Each request goes through three steps, cheapest first:
 2. **Shared cache** returns answers the AI already produced for the same error. Text is redacted first (paths, emails, IPs, tokens) so the same error from different users produces the same cache entry, and no personal details are stored.
 3. **Gemini** is called only when nothing local matches. Its answer is saved to the cache for next time. AI calls are limited per install, per IP and globally per day.
 
+### Free and paid tiers
+
+When a free user reaches their daily limit, the extension shows an **Upgrade** link (`UPGRADE_URL`). After they pay, you give them a license key. They paste it into the extension's "License key" box, which raises their daily limit (`DAILY_LIMIT_PER_LICENSE`) and exempts them from the free per-IP and global caps.
+
+Create a key after a purchase:
+
+```bash
+cd backend
+node scripts/create-license.js "customer@example.com" 30   # optional: expires in 30 days
+```
+
+The key is printed once; only its hash is stored in `backend/data/licenses.json`. Delete an entry (or set `"revoked": true`) to cancel a license; no restart needed.
+
 Run the tests with `cd backend && npm test`.
 
 | Environment variable | Default | Purpose |
@@ -121,7 +133,10 @@ Run the tests with `cd backend && npm test`.
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
 | `DAILY_LIMIT_PER_INSTALL` | 20 | Free AI analyses per install per day |
 | `DAILY_LIMIT_PER_IP` | 60 | AI analyses per IP per day |
-| `DAILY_LIMIT_GLOBAL` | 1000 | Hard daily ceiling on AI calls for the whole service |
+| `DAILY_LIMIT_GLOBAL` | 1000 | Hard daily ceiling on free AI calls for the whole service |
+| `DAILY_LIMIT_PER_LICENSE` | 150 | AI analyses per paid license per day |
+| `UPGRADE_URL` | unset | https checkout/pricing link shown when the free limit is reached |
+| `LICENSES_FILE` | `backend/data/licenses.json` | Where hashed license keys are stored |
 | `TRUST_PROXY` | unset | Set to `1` when running behind a proxy or load balancer |
 | `CACHE_FILE` | `backend/data/cache.json` | Where the cache is saved |
 
